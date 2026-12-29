@@ -4,7 +4,10 @@ import { detectVariants, type RecipeForVariantDetection } from "@/lib/recipes/va
 
 async function main() {
   const recipes = await prisma.recipe.findMany({
-    where: { isBrowsable: true },
+    // Custom and imported recipes stay out of the clustering: grouping one
+    // under a similar HelloFresh recipe would hide it from the browse,
+    // favourites and imported lists.
+    where: { isBrowsable: true, isUserCreated: false },
     select: {
       id: true,
       name: true,
@@ -23,7 +26,7 @@ async function main() {
     };
   });
 
-  console.log(`Analyzing ${input.length} browsable recipes...`);
+  console.log(`Analyzing ${input.length} browsable HelloFresh recipes...`);
   const variantOf = detectVariants(input);
   console.log(`Found ${variantOf.size} recipes that are variants of another recipe.`);
 
