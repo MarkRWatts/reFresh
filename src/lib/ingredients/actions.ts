@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import type { IngredientCategory } from "@/generated/prisma/client";
 import { canonicalizeIngredientName } from "@/lib/scraper/ingredientNormalize";
+import { reassignShopLines } from "@/lib/shops/reassignIngredient";
 import { isPackagedUnitMention, normalizeUnitLabel } from "./unitSynonyms";
 
 const REVIEW_PATH = "/ingredients/review";
@@ -42,6 +43,7 @@ export async function renameOrMergeIngredient(id: string, rawName: string): Prom
       where: { ingredientId: id },
       data: { ingredientId: existing.id },
     });
+    await reassignShopLines(id, existing.id);
     await prisma.ingredient.delete({ where: { id } });
     revalidatePath(REVIEW_PATH);
     return { mergedInto: existing.canonicalName };

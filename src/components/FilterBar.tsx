@@ -3,7 +3,7 @@
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ProteinType } from "@/generated/prisma/client";
-import { ChevronDown, ChevronUp, EyeOff, FileText, Heart } from "lucide-react";
+import { ChevronDown, ChevronUp, EyeOff, FileText, Heart, ShoppingBasket } from "lucide-react";
 import {
   CALORIE_PRESETS,
   COOK_TIME_PRESETS,
@@ -52,6 +52,15 @@ function importedPillClasses(active: boolean): string {
   ].join(" ");
 }
 
+function ocadoPillClasses(active: boolean): string {
+  return [
+    "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap",
+    active
+      ? "border-purple-500 bg-purple-50 text-purple-700"
+      : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400",
+  ].join(" ");
+}
+
 function activeRangePreset(presets: RangePreset[], min?: number, max?: number): string {
   const match = presets.find((p) => p.min === min && p.max === max);
   return match?.key ?? "any";
@@ -89,6 +98,10 @@ export default function FilterBar({
 
   function toggleImportedOnly() {
     navigate({ importedOnly: !filters.importedOnly });
+  }
+
+  function toggleOcadoOnly() {
+    navigate({ ocadoOnly: !filters.ocadoOnly });
   }
 
   function toggleHiddenOnly() {
@@ -137,6 +150,7 @@ export default function FilterBar({
     (filters.favouritesOnly ? 1 : 0) +
     (filters.importedOnly ? 1 : 0) +
     (filters.hiddenOnly ? 1 : 0) +
+    (filters.ocadoOnly ? 1 : 0) +
     filters.proteinTypes.length +
     (filters.cuisine ? 1 : 0) +
     (activeCaloriePreset !== "any" ? 1 : 0) +
@@ -188,6 +202,17 @@ export default function FilterBar({
             >
               <Heart className="h-4 w-4" fill={filters.favouritesOnly ? "currentColor" : "none"} />
               Favourites
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleOcadoOnly}
+              aria-pressed={filters.ocadoOnly}
+              title="Recipes with an Ocado product chosen for every ingredient"
+              className={ocadoPillClasses(filters.ocadoOnly)}
+            >
+              <ShoppingBasket className="h-4 w-4" />
+              Ocado ready
             </button>
 
             <button

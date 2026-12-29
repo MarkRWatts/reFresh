@@ -211,6 +211,7 @@ src/
   app/                      # Next.js App Router routes
     page.tsx                 # card browser ("/")
     recipes/[slug]/           # detail page, + edit/ for the full custom/imported-recipe editor
+    recipes/[slug]/ocado/      # choose Ocado products for a recipe (its "Ocado version")
     recipes/import/            # OCR card upload + per-draft review screen
     api/recipe-images/         # serves storage/recipe-images/* (not under public/ — see comment in imageStorage.ts)
     api/auth/[...all]/         # mounts Better Auth's own routes (toNextJsHandler)
@@ -232,6 +233,7 @@ src/
     pdfImport/                # scanned-card parsing (OCR + vision-import), review-draft persistence,
                               #   image storage — see "Importing recipes from a scan"
     mealplan/                 # the (household-scoped) weekly plan: queries, actions, auto-suggest
+    shops/                     # Ocado versions of recipes: product-link parsing, completeness rules, save/load
     favourites/                # favourite toggle action (household-scoped)
     require-member.ts          # requireMember()/requireMemberOrRedirect() — the household-scoping choke point
     email.ts                   # branded transactional email (sign-in codes, household + app invites) via Resend's HTTP API
@@ -296,6 +298,17 @@ HouseholdRecipeState(
 )
 MealPlan(id, label, createdAt, householdId -> Household)     // one implicit "current" plan per household
 MealPlanRecipe(id, mealPlanId -> MealPlan, recipeId -> Recipe, servings)  // servings: null = use recipe's own base
+
+// --- Per-household shop versions of recipes ---
+
+ShopProduct(id, householdId -> Household, shop, sku, name, url, packQuantity, packUnit)
+RecipeShopVersion(id, householdId -> Household, recipeId -> Recipe, shop, isReady)  // one per household, recipe and shop
+RecipeShopLine(
+  id, versionId -> RecipeShopVersion, ingredientId -> Ingredient, productId -> ShopProduct,
+  buyRule,                               // ALWAYS | CHECK (look at home first) | NEVER
+  useQuantity,                           // in the product's packUnit, at the recipe's base servings
+  isSubstitute, recipeAmount,            // recipeAmount: what the recipe asked for when saved
+)
 ```
 
 `ProteinType` enum: `CHICKEN | TURKEY | BEEF | LAMB | PORK | DUCK | VENISON | MEAT_OTHER | FISH | VEGETARIAN | VEGAN | UNKNOWN`.
@@ -309,6 +322,8 @@ A few things that aren't obvious from the schema/routes alone:
 **A same-layout client navigation doesn't re-run the root layout's own code.** `src/app/layout.tsx` computes the header (This week badge, account vs. sign-in state) once per request; Next's App Router reuses that render across a client-side transition between two routes that share the same layout, rather than re-executing it, so redirecting straight to `/` right after a state change only the layout itself reflects (creating a household, signing out) left a stale header until a hard reload. Every action that changes auth/household state and then `redirect()`s calls `revalidatePath("/", "layout")` first to force a fresh render — same fix `src/lib/mealplan/actions.ts` already needed for the "This week" badge count.
 
 **Ingredient canonicalization.** HelloFresh's raw ingredient text varies across recipes and eras ("Garlic Clove" vs "Garlic Cloves" vs "1 unit(s) Garlic Clove"). `src/lib/recipes/ingredientResolution.ts` resolves any raw ingredient string (scraped, or typed into the custom-recipe editor) to a canonical `Ingredient` row, creating an `IngredientAlias` the first time a given raw string is seen. This is what makes "shared ingredients" and shopping-list summing actually work — it's computed on canonical ingredients, never raw text.
+
+**A shop version is laid over a recipe, not a copy of it.** `RecipeShopVersion` holds one household's Ocado product choices for a shared `Recipe`, so converting a recipe doesn't duplicate it in the catalog. Lines are keyed on `ingredientId` rather than `RecipeIngredient`, because those rows are deleted and recreated on every edit or re-scrape. Each line also stores the amount the recipe asked for when it was saved, and the recipe page asks for a check if that no longer matches. Anything that merges ingredients must call `reassignShopLines` (`src/lib/shops/reassignIngredient.ts`) before deleting the old row, or the cascade takes the household's choices with it.
 
 **Protein-type classification** (`src/lib/scraper/proteinType.ts`) is a keyword heuristic over ingredient names, since HelloFresh's JSON-LD doesn't carry a dietary-type field. It scores per-species keyword matches per ingredient line and picks the species with the most matches. Two real misclassification bugs were found and fixed by testing against actual scraped data: species words used purely as a seasoning base ("Chicken Stock Pot") were counting as protein signals, and "Burger Bun(s)" was forcing vegetarian recipes to Beef via an ambiguous-cut fallback rule.
 

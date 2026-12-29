@@ -33,6 +33,7 @@ export interface ParsedFilters {
   favouritesOnly: boolean;
   importedOnly: boolean;
   hiddenOnly: boolean;
+  ocadoOnly: boolean;
   showAll: boolean;
   sort: SortOption;
   page: number;
@@ -69,6 +70,7 @@ export function parseFilters(raw: RawSearchParams): ParsedFilters {
     favouritesOnly: first(raw.fav) === "1",
     importedOnly: first(raw.imported) === "1",
     hiddenOnly: first(raw.hidden) === "1",
+    ocadoOnly: first(raw.ocado) === "1",
     showAll: first(raw.all) === "1",
     sort,
     page,
@@ -88,6 +90,7 @@ export function toListParams(filters: ParsedFilters, pageSize: number): RecipeLi
     favouritesOnly: filters.favouritesOnly,
     importedOnly: filters.importedOnly,
     hiddenOnly: filters.hiddenOnly,
+    ocadoOnly: filters.ocadoOnly,
     showAll: filters.showAll,
     sort: filters.sort,
     page: filters.page,
@@ -115,6 +118,7 @@ export function buildFilterQueryString(
   if (filters.favouritesOnly) params.set("fav", "1");
   if (filters.importedOnly) params.set("imported", "1");
   if (filters.hiddenOnly) params.set("hidden", "1");
+  if (filters.ocadoOnly) params.set("ocado", "1");
   if (filters.showAll) params.set("all", "1");
   if (filters.sort && filters.sort !== "rating") params.set("sort", filters.sort);
   if (filters.page && filters.page > 1) params.set("page", String(filters.page));

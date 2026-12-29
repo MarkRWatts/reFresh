@@ -1,12 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { describeUse } from "@/lib/shops/lines";
 
 interface IngredientRow {
   id: string;
   quantity: number | null;
   unit: string | null;
   name: string;
+  /** The household's Ocado choice for this ingredient. Set on its first row only when a recipe lists it twice. */
+  ocado?: {
+    name: string;
+    url: string;
+    packUnit: string;
+    useQuantity: number | null;
+    isSubstitute: boolean;
+  };
 }
 
 const SERVING_OPTIONS = [2, 3, 4];
@@ -65,6 +74,32 @@ export default function IngredientsPanel({
             )}
             {ri.unit && <span className="text-zinc-400">{ri.unit} </span>}
             {ri.name}
+            {ri.ocado && (
+              <span
+                className={
+                  ri.ocado.isSubstitute
+                    ? "mt-0.5 block rounded-lg bg-purple-50 px-2 py-1 text-xs text-purple-800"
+                    : "block text-xs text-zinc-400 print:hidden"
+                }
+              >
+                {ri.ocado.isSubstitute && (
+                  <>
+                    Use{" "}
+                    {ri.ocado.useQuantity != null &&
+                      `${describeUse(ri.ocado.useQuantity * multiplier, ri.ocado.packUnit)} `}
+                  </>
+                )}
+                <a
+                  href={ri.ocado.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:underline"
+                >
+                  {ri.ocado.name}
+                </a>
+                {ri.ocado.isSubstitute && " instead"}
+              </span>
+            )}
           </li>
         ))}
       </ul>
