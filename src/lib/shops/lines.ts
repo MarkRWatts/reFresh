@@ -48,11 +48,11 @@ export function formatAmount(quantity: number, unit: string | null): string {
 
 const UNCOUNTED_UNITS = new Set(["g", "kg", "ml", "l", "oz", "tbsp", "tsp"]);
 
-/** "2 cubes of", "350 g of" — how much of a substitute to use, as read aloud from the recipe page. */
-export function describeUse(quantity: number, packUnit: string): string {
+/** "2 cubes", "350 g" — an amount in a product's own unit, which the user typed in the singular. */
+export function formatPackAmount(quantity: number, packUnit: string): string {
   const unit = packUnit.trim();
   const plural = quantity > 1 && !UNCOUNTED_UNITS.has(unit.toLowerCase()) && !/s$/i.test(unit);
-  return `${formatAmount(quantity, plural ? `${unit}s` : unit)} of`;
+  return formatAmount(quantity, plural ? `${unit}s` : unit);
 }
 
 export interface Amount {

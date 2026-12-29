@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultBuyRule,
   describeRequirement,
-  describeUse,
+  formatPackAmount,
   groupRequirements,
   isVersionStale,
   lineProblem,
@@ -94,11 +94,11 @@ describe("suggested amounts", () => {
   });
 });
 
-describe("describeUse", () => {
+describe("formatPackAmount", () => {
   it("pluralises counted units only", () => {
-    expect(describeUse(1, "cube")).toBe("1 cube of");
-    expect(describeUse(2, "cube")).toBe("2 cubes of");
-    expect(describeUse(350, "g")).toBe("350 g of");
+    expect(formatPackAmount(1, "cube")).toBe("1 cube");
+    expect(formatPackAmount(2, "cube")).toBe("2 cubes");
+    expect(formatPackAmount(350, "g")).toBe("350 g");
   });
 });
 

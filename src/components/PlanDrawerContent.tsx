@@ -1,4 +1,4 @@
-import { Printer } from "lucide-react";
+import { Printer, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { getCurrentPlanRecipes } from "@/lib/mealplan/queries";
 import { removeRecipeFromPlan } from "@/lib/mealplan/actions";
@@ -96,14 +96,24 @@ export default async function PlanDrawerContent({ householdId }: { householdId: 
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Shopping list
           </h3>
-          <Link
-            href="/plan/print"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
-          >
-            <Printer className="h-3.5 w-3.5" /> Print
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/plan/ocado"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-xs font-medium text-purple-700 hover:underline"
+            >
+              <ShoppingBasket className="h-3.5 w-3.5" /> Ocado list
+            </Link>
+            <Link
+              href="/plan/print"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+            >
+              <Printer className="h-3.5 w-3.5" /> Print
+            </Link>
+          </div>
         </div>
         <ul className="mt-2 space-y-1.5">
           {ingredientGroups.map((group) => (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { describeUse } from "@/lib/shops/lines";
+import { formatPackAmount } from "@/lib/shops/lines";
 
 interface IngredientRow {
   id: string;
@@ -86,7 +86,7 @@ export default function IngredientsPanel({
                   <>
                     Use{" "}
                     {ri.ocado.useQuantity != null &&
-                      `${describeUse(ri.ocado.useQuantity * multiplier, ri.ocado.packUnit)} `}
+                      `${formatPackAmount(ri.ocado.useQuantity * multiplier, ri.ocado.packUnit)} of `}
                   </>
                 )}
                 <a
