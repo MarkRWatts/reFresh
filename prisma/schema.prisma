@@ -134,6 +134,8 @@ model Household {
 
   mealPlans      MealPlan[]
   recipeStates   HouseholdRecipeState[]
+  shopProducts   ShopProduct[]
+  shopVersions   RecipeShopVersion[]
 }
 
 model Member {
@@ -311,6 +313,7 @@ model Recipe {
   ingredients      RecipeIngredient[]
   mealPlanRecipes  MealPlanRecipe[]
   householdStates  HouseholdRecipeState[]
+  shopVersions     RecipeShopVersion[]
 
   @@index([proteinType])
   @@index([cuisine])
@@ -360,6 +363,7 @@ model Ingredient {
 
   aliases          IngredientAlias[]
   recipeIngredients RecipeIngredient[]
+  shopLines         RecipeShopLine[]
 }
 
 model IngredientAlias {
@@ -427,4 +431,91 @@ model PdfImportDraft {
   // image Buffers stripped out.
   data             Json
   createdAt        DateTime @default(now())
+}
+
+enum Shop {
+  OCADO
+}
+
+// Whether a shop version's line goes on the weekly order: every time, only
+// after checking what's at home (stock cubes, oil), or not at all (water).
+enum ShopBuyRule {
+  ALWAYS
+  CHECK
+  NEVER
+}
+
+// A supermarket product a household has picked for at least one recipe.
+// Household-owned rather than shared like Ingredient: the name and pack size
+// are typed in by whoever converts the recipe, so one household's correction
+// mustn't change another's orders.
+model ShopProduct {
+  id           String    @id @default(cuid())
+  householdId  String
+  household    Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  shop         Shop
+  // The number at the end of the product's page URL.
+  sku          String
+  name         String
+  url          String
+  // How much one pack holds, in packUnit ("500" "g", "6" "cube").
+  packQuantity Float
+  packUnit     String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lines RecipeShopLine[]
+
+  @@unique([householdId, shop, sku])
+}
+
+// A household's shop-specific version of a recipe: product choices laid over
+// the shared Recipe, not a copy of it, so the recipe still appears once when
+// browsing and keeps its steps, photos and favourite state.
+model RecipeShopVersion {
+  id          String    @id @default(cuid())
+  householdId String
+  household   Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  recipeId    String
+  recipe      Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  shop        Shop
+  // True once every ingredient has either a product or a NEVER rule. Set on
+  // save; it's what the "Ocado ready" filter and badge read.
+  isReady     Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lines RecipeShopLine[]
+
+  @@unique([householdId, recipeId, shop])
+  @@index([recipeId])
+  @@index([householdId, shop, isReady])
+}
+
+// Keyed on ingredientId, not RecipeIngredient: those rows are deleted and
+// recreated whenever a recipe is edited or re-scraped, which would take the
+// household's choices with them.
+model RecipeShopLine {
+  id           String            @id @default(cuid())
+  versionId    String
+  version      RecipeShopVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient        @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  productId    String?
+  product      ShopProduct?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  buyRule      ShopBuyRule       @default(ALWAYS)
+  // How much of the product the recipe uses at its base servings, in the
+  // product's packUnit.
+  useQuantity  Float?
+  // True when the product stands in for something the shop doesn't sell, so
+  // the recipe page tells the cook what to use instead.
+  isSubstitute Boolean           @default(false)
+  // What the recipe asked for when this line was saved (see
+  // describeRequirement in src/lib/shops/lines.ts). A mismatch with the
+  // recipe today means the line needs checking.
+  recipeAmount String
+
+  @@unique([versionId, ingredientId])
+  @@index([ingredientId])
+  @@index([productId])
 }

@@ -1,4 +1,4 @@
-import { FileText, Star } from "lucide-react";
+import { FileText, ShoppingBasket, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import RecipeImagePlaceholder from "@/components/RecipeImagePlaceholder";
@@ -78,6 +78,11 @@ export default function RecipeCard({
               }
             >
               {match.matchCount}/{match.totalCount} ingredients
+            </Badge>
+          )}
+          {recipe.isOcadoReady && (
+            <Badge className="border-purple-200 bg-purple-50 text-purple-700">
+              <ShoppingBasket className="h-3 w-3" /> Ocado ready
             </Badge>
           )}
           {recipe.isPdfImport && (

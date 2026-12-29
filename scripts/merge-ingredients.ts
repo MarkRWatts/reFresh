@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { prisma } from "@/lib/db";
 import { canonicalizeIngredientName } from "@/lib/scraper/ingredientNormalize";
+import { reassignShopLines } from "@/lib/shops/reassignIngredient";
 
 /**
  * Re-canonicalizes every existing Ingredient's name through the current
@@ -88,6 +89,8 @@ async function main() {
         where: { ingredientId: loser.id },
         data: { ingredientId: primary.id },
       });
+
+      await reassignShopLines(loser.id, primary.id);
 
       await prisma.ingredient.delete({ where: { id: loser.id } });
     }

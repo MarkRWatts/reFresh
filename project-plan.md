@@ -132,6 +132,12 @@ Design reference (hiringcafe.com), directly observed:
 - Also caught in verification: the Better Auth API route handler (`src/app/api/auth/[...all]/route.ts`) was initially missing entirely — sign-in 404'd until added. A reminder that "the auth library is configured" and "the auth library is actually wired into the app's routing" are two different, both-necessary steps.
 - **Not done — needs Mark, can't be done unattended**: the actual Google Cloud OAuth client and Resend domain verification (started — `_dmarc.refresh.markrwatts.com` DNS record added), and running the real production migration + backfill against the live VM once those exist. See `DEPLOYMENT.md`'s "Multi-household auth (Phase 16)" section for the exact steps.
 
+### Phase 17 — Ocado versions of recipes — in progress
+
+- Goal: build an Ocado order from the week's recipes. Product choice is manual (once per recipe), because substitutes such as stock cubes for a HelloFresh paste can't be matched automatically.
+- **Done**: `/recipes/[slug]/ocado` picks a product, pack size, amount used and buy rule per ingredient, prefilled from the household's last choice for that ingredient. "Ocado ready" badge and filter (`?ocado=1`, also honoured by `/suggest` and `/pantry`). Substitutes show on the recipe page and scale with servings.
+- **Next**: a combined weekly Ocado list with pack counts, then a Chrome/Safari extension that fills the Ocado basket from it. Slot booking and payment stay manual. Adding to a basket from an extension was proven with a one-product trial on 2026-12-29.
+
 ## Data model (Prisma sketch)
 
 - `Recipe(id, hfId, slug, name, subtitle, imageUrl, cookMinutes, servings, calories, proteinType, cuisine, category, ratingValue, ratingCount, sourceUrl, lastScrapedAt)`

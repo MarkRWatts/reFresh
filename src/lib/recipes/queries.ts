@@ -15,6 +15,8 @@ export interface RecipeListParams {
   importedOnly?: boolean;
   /** Shows only this household's hidden recipes instead of excluding them — see toggleHidden in hiddenActions.ts. The one place a hidden recipe can be found again to unhide it. */
   hiddenOnly?: boolean;
+  /** Only recipes this household has fully converted to an Ocado version — see src/lib/shops. */
+  ocadoOnly?: boolean;
   showAll?: boolean;
   sort?: SortOption;
   page?: number;
@@ -49,19 +51,29 @@ function recipeSummarySelect(householdId: string) {
       where: { householdId },
       select: { isFavourite: true, isHidden: true },
     },
+    shopVersions: {
+      where: { householdId, shop: "OCADO", isReady: true },
+      select: { id: true },
+    },
   } satisfies Prisma.RecipeSelect;
 }
 
 type RecipeSummaryRaw = Prisma.RecipeGetPayload<{ select: ReturnType<typeof recipeSummarySelect> }>;
 
-export type RecipeSummary = Omit<RecipeSummaryRaw, "householdStates"> & {
+export type RecipeSummary = Omit<RecipeSummaryRaw, "householdStates" | "shopVersions"> & {
   isFavourite: boolean;
   isHidden: boolean;
+  isOcadoReady: boolean;
 };
 
-function flattenSummary({ householdStates, ...rest }: RecipeSummaryRaw): RecipeSummary {
+function flattenSummary({ householdStates, shopVersions, ...rest }: RecipeSummaryRaw): RecipeSummary {
   const state = householdStates[0];
-  return { ...rest, isFavourite: state?.isFavourite ?? false, isHidden: state?.isHidden ?? false };
+  return {
+    ...rest,
+    isFavourite: state?.isFavourite ?? false,
+    isHidden: state?.isHidden ?? false,
+    isOcadoReady: shopVersions.length > 0,
+  };
 }
 
 export function buildWhere(params: RecipeListParams, householdId: string): Prisma.RecipeWhereInput {
@@ -89,6 +101,9 @@ export function buildWhere(params: RecipeListParams, householdId: string): Prism
   ];
   if (params.favouritesOnly) {
     householdConditions.push({ householdStates: { some: { householdId, isFavourite: true } } });
+  }
+  if (params.ocadoOnly) {
+    householdConditions.push({ shopVersions: { some: { householdId, shop: "OCADO", isReady: true } } });
   }
   where.AND = householdConditions;
 

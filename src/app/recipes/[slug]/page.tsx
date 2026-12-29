@@ -1,4 +1,4 @@
-import { ExternalLink, FileText, GitFork, Pencil, Star } from "lucide-react";
+import { ExternalLink, FileText, GitFork, Pencil, ShoppingBasket, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +15,8 @@ import { localRecipeImageDimensions } from "@/lib/pdfImport/imageStorage";
 import { getRecipeBySlug } from "@/lib/recipes/queries";
 import { parseRecipeSteps } from "@/lib/recipes/steps";
 import { cloneRecipe } from "@/lib/recipes/customRecipeActions";
+import { groupRequirements } from "@/lib/shops/lines";
+import { getOcadoVersion } from "@/lib/shops/queries";
 import { requireMemberOrRedirect } from "@/lib/require-member";
 
 function Badge({ className, children }: { className: string; children: React.ReactNode }) {
@@ -46,6 +48,19 @@ export default async function RecipeDetailPage({
   const steps = parseRecipeSteps(recipe.steps);
   const coverDimensions = hasUsableImage(recipe.imageUrl) ? await localRecipeImageDimensions(recipe.imageUrl) : null;
   const planRecipeIds = await getCurrentPlanRecipeIds(householdId);
+  const ocadoVersion = await getOcadoVersion(
+    recipe.id,
+    householdId,
+    groupRequirements(
+      recipe.ingredients.map((ri) => ({
+        ingredientId: ri.ingredientId,
+        name: ri.ingredient.canonicalName,
+        category: ri.ingredient.category,
+        quantity: ri.quantity,
+        unit: ri.unit,
+      })),
+    ),
+  );
   const hasNutrition = [
     recipe.calories,
     recipe.fatGrams,
@@ -67,6 +82,11 @@ export default async function RecipeDetailPage({
           {recipe.subtitle && <p className="mt-1 text-zinc-500">{recipe.subtitle}</p>}
 
           <div className="mt-4 flex flex-wrap gap-2">
+            {ocadoVersion?.isReady && (
+              <Badge className="border-purple-200 bg-purple-50 text-purple-700">
+                <ShoppingBasket className="h-3.5 w-3.5" /> Ocado ready
+              </Badge>
+            )}
             {recipe.isPdfImport && (
               <Badge className="border-sky-200 bg-sky-50 text-sky-700">
                 <FileText className="h-3.5 w-3.5" /> From a card scan
@@ -108,6 +128,13 @@ export default async function RecipeDetailPage({
             <PlanToggleButton recipeId={recipe.id} inPlan={planRecipeIds.has(recipe.id)} />
             <FavouriteToggleButton recipeId={recipe.id} isFavourite={recipe.isFavourite} />
             <PrintButton />
+            <Link
+              href={`/recipes/${recipe.slug}/ocado`}
+              className="flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-4 py-1.5 text-sm font-medium text-zinc-700 hover:border-zinc-400"
+            >
+              <ShoppingBasket className="h-4 w-4" />
+              {ocadoVersion ? "Edit Ocado version" : "Make Ocado version"}
+            </Link>
             {recipe.isUserCreated ? (
               <Link
                 href={`/recipes/${recipe.slug}/edit`}
@@ -126,6 +153,17 @@ export default async function RecipeDetailPage({
               </form>
             )}
           </div>
+
+          {ocadoVersion && (ocadoVersion.isStale || !ocadoVersion.isReady) && (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 print:hidden">
+              {ocadoVersion.isStale
+                ? "This recipe's ingredients have changed since you made the Ocado version. "
+                : "The Ocado version isn't finished yet. "}
+              <Link href={`/recipes/${recipe.slug}/ocado`} className="font-medium underline">
+                {ocadoVersion.isStale ? "Check it" : "Finish it"}
+              </Link>
+            </p>
+          )}
 
           {recipe.description && <p className="mt-4 text-zinc-600">{recipe.description}</p>}
 
@@ -213,12 +251,26 @@ export default async function RecipeDetailPage({
 
           <IngredientsPanel
             baseServings={recipe.servings}
-            ingredients={recipe.ingredients.map((ri) => ({
-              id: ri.id,
-              quantity: ri.quantity,
-              unit: ri.unit,
-              name: ri.ingredient.canonicalName,
-            }))}
+            ingredients={recipe.ingredients.map((ri, i) => {
+              const line = ocadoVersion?.lines.get(ri.ingredientId);
+              const isFirstRow = recipe.ingredients.findIndex((r) => r.ingredientId === ri.ingredientId) === i;
+              return {
+                id: ri.id,
+                quantity: ri.quantity,
+                unit: ri.unit,
+                name: ri.ingredient.canonicalName,
+                ocado:
+                  line?.product && line.buyRule !== "NEVER" && isFirstRow
+                    ? {
+                        name: line.product.name,
+                        url: line.product.url,
+                        packUnit: line.product.packUnit,
+                        useQuantity: line.useQuantity,
+                        isSubstitute: line.isSubstitute,
+                      }
+                    : undefined,
+              };
+            })}
           />
 
           {hasNutrition && (
