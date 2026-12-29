@@ -31,6 +31,35 @@ function computeIsBrowsable(parsed: ParsedRecipe): boolean {
   return true;
 }
 
+function scrapedFields(parsed: ParsedRecipe) {
+  return {
+    slug: parsed.slug,
+    name: parsed.name,
+    subtitle: parsed.subtitle,
+    description: parsed.description,
+    imageUrl: parsed.imageUrl,
+    sourceUrl: parsed.sourceUrl,
+    cookMinutes: parsed.cookMinutes,
+    servings: parsed.servings,
+    calories: parsed.calories,
+    fatGrams: parsed.fatGrams,
+    saturatedFatGrams: parsed.saturatedFatGrams,
+    carbsGrams: parsed.carbsGrams,
+    sugarGrams: parsed.sugarGrams,
+    proteinGrams: parsed.proteinGrams,
+    fiberGrams: parsed.fiberGrams,
+    saltGrams: parsed.saltGrams,
+    cuisine: parsed.cuisine,
+    category: parsed.category,
+    steps: parsed.steps as unknown as Prisma.InputJsonValue,
+    ratingValue: parsed.ratingValue,
+    ratingCount: parsed.ratingCount,
+    isPublished: parsed.isPublished,
+    isActive: parsed.isActive,
+    isBrowsable: computeIsBrowsable(parsed),
+  };
+}
+
 /**
  * Upserts a parsed recipe and fully replaces its ingredient rows. Recipes
  * are keyed on `hfId`, which is derived from the final (post-redirect) URL,
@@ -42,66 +71,12 @@ export async function upsertRecipe(parsed: ParsedRecipe): Promise<void> {
 
   const proteinType =
     existing?.proteinTypeManualOverride ? existing.proteinType : parsed.proteinType;
-  const isBrowsable = computeIsBrowsable(parsed);
+  const fields = { ...scrapedFields(parsed), proteinType };
 
   const recipe = await prisma.recipe.upsert({
     where: { hfId: parsed.hfId },
-    create: {
-      hfId: parsed.hfId,
-      slug: parsed.slug,
-      name: parsed.name,
-      subtitle: parsed.subtitle,
-      description: parsed.description,
-      imageUrl: parsed.imageUrl,
-      sourceUrl: parsed.sourceUrl,
-      cookMinutes: parsed.cookMinutes,
-      servings: parsed.servings,
-      calories: parsed.calories,
-      fatGrams: parsed.fatGrams,
-      saturatedFatGrams: parsed.saturatedFatGrams,
-      carbsGrams: parsed.carbsGrams,
-      sugarGrams: parsed.sugarGrams,
-      proteinGrams: parsed.proteinGrams,
-      fiberGrams: parsed.fiberGrams,
-      saltGrams: parsed.saltGrams,
-      proteinType,
-      cuisine: parsed.cuisine,
-      category: parsed.category,
-      steps: parsed.steps as unknown as Prisma.InputJsonValue,
-      ratingValue: parsed.ratingValue,
-      ratingCount: parsed.ratingCount,
-      isPublished: parsed.isPublished,
-      isActive: parsed.isActive,
-      isBrowsable,
-    },
-    update: {
-      slug: parsed.slug,
-      name: parsed.name,
-      subtitle: parsed.subtitle,
-      description: parsed.description,
-      imageUrl: parsed.imageUrl,
-      sourceUrl: parsed.sourceUrl,
-      cookMinutes: parsed.cookMinutes,
-      servings: parsed.servings,
-      calories: parsed.calories,
-      fatGrams: parsed.fatGrams,
-      saturatedFatGrams: parsed.saturatedFatGrams,
-      carbsGrams: parsed.carbsGrams,
-      sugarGrams: parsed.sugarGrams,
-      proteinGrams: parsed.proteinGrams,
-      fiberGrams: parsed.fiberGrams,
-      saltGrams: parsed.saltGrams,
-      proteinType,
-      cuisine: parsed.cuisine,
-      category: parsed.category,
-      steps: parsed.steps as unknown as Prisma.InputJsonValue,
-      ratingValue: parsed.ratingValue,
-      ratingCount: parsed.ratingCount,
-      isPublished: parsed.isPublished,
-      isActive: parsed.isActive,
-      isBrowsable,
-      lastScrapedAt: new Date(),
-    },
+    create: { hfId: parsed.hfId, ...fields },
+    update: { ...fields, lastScrapedAt: new Date() },
   });
 
   await prisma.recipeIngredient.deleteMany({ where: { recipeId: recipe.id } });
@@ -118,4 +93,40 @@ export async function upsertRecipe(parsed: ParsedRecipe): Promise<void> {
       },
     });
   }
+}
+
+/**
+ * Adds a parsed recipe only if it isn't in the database yet, leaving an
+ * existing row — and any unit conversions made to its ingredient lines on
+ * the review page — untouched. Returns whether it was added.
+ *
+ * The recipe and its ingredients go in as one write: a half-added recipe
+ * would count as existing, so a later new-only run would never repair it.
+ */
+export async function createRecipeIfNew(parsed: ParsedRecipe): Promise<boolean> {
+  const existing = await prisma.recipe.findUnique({
+    where: { hfId: parsed.hfId },
+    select: { id: true },
+  });
+  if (existing) return false;
+
+  const ingredients = [];
+  for (const ingredient of parsed.ingredients) {
+    ingredients.push({
+      ingredientId: await resolveIngredientId(ingredient.name),
+      quantity: ingredient.quantity,
+      unit: ingredient.unit,
+      rawText: ingredient.rawText,
+    });
+  }
+
+  await prisma.recipe.create({
+    data: {
+      hfId: parsed.hfId,
+      ...scrapedFields(parsed),
+      proteinType: parsed.proteinType,
+      ingredients: { create: ingredients },
+    },
+  });
+  return true;
 }

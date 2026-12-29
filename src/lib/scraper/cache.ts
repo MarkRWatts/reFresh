@@ -11,6 +11,8 @@ export interface ManifestEntry {
   scrapedAt: string;
   status: "ok" | "error";
   error?: string;
+  /** Where the URL redirected to, if anywhere — the cached HTML alone doesn't say. */
+  finalUrl?: string;
 }
 
 type Manifest = Record<string, ManifestEntry>;

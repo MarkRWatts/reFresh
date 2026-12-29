@@ -152,10 +152,12 @@ Sign in once (an emailed code) to create your first `User` row, then either use 
 
 The app listens on port 3000 (`http://<host>:3000`); edit the `ports:` mapping in `docker-compose.override.yml` for a different host port. Four named volumes persist state across container rebuilds: `pgdata` (the database itself), `scraper-cache` (`.cache/`, so re-scrapes/reprocesses don't redownload pages already fetched), `db-backups` (`npm run db:snapshot` output), and `recipe-images` (cover/step photos for custom/imported recipes). On TrueNAS specifically, it's worth pointing these at a ZFS dataset via bind mounts instead of Docker-managed named volumes, so they pick up TrueNAS's own snapshot/replication — e.g. swap `pgdata:` for `/mnt/<pool>/refresh/pgdata:/var/lib/postgresql/data` under the `db` service.
 
-To keep the catalog current, schedule `npm run scrape` (checks the sitemap for new/changed recipes) or `npm run reprocess` (zero network, just reapplies current parsing logic) periodically — e.g. a cron job on the Docker host running:
+To add HelloFresh's latest recipes to a catalog whose ingredient units have been cleaned up on the review page, use `npm run scrape -- --new-only`. A plain `scrape` (or `reprocess`) rewrites the ingredient lines of every recipe it processes, which resets those conversions — and with an empty cache, that's every recipe.
+
+To keep the catalog current, schedule `npm run scrape -- --new-only` (adds new recipes only), `npm run scrape` (checks the sitemap for new/changed recipes) or `npm run reprocess` (zero network, just reapplies current parsing logic) periodically — e.g. a cron job on the Docker host running:
 
 ```bash
-docker compose -f /path/to/refresh/docker-compose.yml --env-file /path/to/refresh/.env.docker exec -T app npm run scrape
+docker compose -f /path/to/refresh/docker-compose.yml --env-file /path/to/refresh/.env.docker exec -T app npm run scrape -- --new-only
 ```
 
 ### Production (Proxmox VM, via Ansible)
@@ -170,7 +172,7 @@ The live instance runs on its own Proxmox VM (`docker-compose.yml` + `docker-com
 | `npm run build` / `npm run start` | Production build / serve |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest — sign-in methods and their gates (`src/auth.test.ts` drives Better Auth's real endpoints on an in-memory database) |
-| `npm run scrape -- [flags]` | Crawl the HelloFresh sitemap into Postgres. Flags: `--sample=N` (stratified sample across the whole sitemap), `--limit=N` (stop after N *new* pages), `--concurrency=N` (default 5), `--delay-ms=N` (default 200, politeness delay between live fetches), `--force` (re-process every sitemap URL even if already up to date) |
+| `npm run scrape -- [flags]` | Crawl the HelloFresh sitemap into Postgres. Flags: `--sample=N` (stratified sample across the whole sitemap), `--limit=N` (stop after N *new* pages), `--concurrency=N` (default 5), `--delay-ms=N` (default 200, politeness delay between live fetches), `--force` (re-process every sitemap URL even if already up to date), `--new-only` (add recipes that aren't in the database yet and leave existing ones untouched) |
 | `npm run reprocess` | `scrape --force`, but every page is already cached — reapplies current parsing/classification logic to the whole catalog with **zero network requests**. This is the standard way to backfill a code change (see [How it works](#how-it-works)) |
 | `npm run detect-variants` | Re-cluster near-duplicate recipes across the whole browsable catalog |
 | `npm run detect-ingredient-merges -- --dry-run` | Report-only scan for likely duplicate/misspelled ingredient names (exact-match, close-spelling, and substring-variant tiers) — surfaces candidates for the ingredient review page's rename/merge UI, never merges anything itself |

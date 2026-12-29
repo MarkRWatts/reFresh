@@ -2,41 +2,17 @@ import "dotenv/config";
 import { fetchSitemapEntries, USER_AGENT } from "@/lib/scraper/sitemap";
 import {
   isUpToDate,
+  loadManifest,
   readCachedHtml,
   saveManifestEntry,
   writeCachedHtml,
 } from "@/lib/scraper/cache";
 import { parseRecipePage, RecipeParseError } from "@/lib/scraper/parseRecipe";
-import { upsertRecipe } from "@/lib/scraper/upsertRecipe";
+import { createRecipeIfNew, upsertRecipe } from "@/lib/scraper/upsertRecipe";
+import { parseArgs } from "@/lib/scraper/cliArgs";
+import { selectNewEntries } from "@/lib/scraper/newOnly";
 import { asyncPool, sleep } from "@/lib/scraper/asyncPool";
 import { prisma } from "@/lib/db";
-
-interface CliArgs {
-  limit: number | null;
-  sample: number | null;
-  concurrency: number;
-  force: boolean;
-  delayMs: number;
-}
-
-function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = {
-    limit: null,
-    sample: null,
-    concurrency: 5,
-    force: false,
-    delayMs: 200,
-  };
-  for (const arg of argv) {
-    const [key, rawValue] = arg.replace(/^--/, "").split("=");
-    if (key === "limit") args.limit = Number(rawValue);
-    else if (key === "sample") args.sample = Number(rawValue);
-    else if (key === "concurrency") args.concurrency = Number(rawValue);
-    else if (key === "force") args.force = true;
-    else if (key === "delay-ms") args.delayMs = Number(rawValue);
-  }
-  return args;
-}
 
 /** Picks `count` entries evenly spaced across the list (the sitemap is roughly chronological, so this samples old and new recipes alike). */
 function stratifiedSample<T>(items: T[], count: number): T[] {
@@ -66,12 +42,20 @@ async function main() {
   const allEntries = await fetchSitemapEntries();
   console.log(`Sitemap lists ${allEntries.length} recipe URLs.`);
 
-  const candidates = args.sample ? stratifiedSample(allEntries, args.sample) : allEntries;
+  const manifest = await loadManifest();
+  let entries = allEntries;
+  if (args.newOnly) {
+    const existing = await prisma.recipe.findMany({ select: { hfId: true } });
+    entries = selectNewEntries(allEntries, new Set(existing.map((r) => r.hfId)), manifest);
+    console.log(`${entries.length} are new; existing recipes will be left untouched.`);
+  }
+
+  const candidates = args.sample ? stratifiedSample(entries, args.sample) : entries;
 
   const pending: typeof allEntries = [];
   let skippedUpToDate = 0;
   for (const entry of candidates) {
-    if (!args.force && (await isUpToDate(entry.url, entry.lastmod))) {
+    if (!args.force && !args.newOnly && (await isUpToDate(entry.url, entry.lastmod))) {
       skippedUpToDate++;
       continue;
     }
@@ -86,12 +70,14 @@ async function main() {
 
   let okCount = 0;
   let errorCount = 0;
+  let alreadyPresentCount = 0;
   const errors: { url: string; message: string }[] = [];
 
   await asyncPool(pending, args.concurrency, async (entry) => {
+    let finalUrl = manifest[entry.url]?.finalUrl ?? entry.url;
+    const redirect = () => (finalUrl !== entry.url ? { finalUrl } : {});
     try {
       let html = await readCachedHtml(entry.url);
-      let finalUrl = entry.url;
       if (!html) {
         const fetched = await fetchRecipeHtml(entry.url);
         html = fetched.html;
@@ -101,12 +87,19 @@ async function main() {
       }
 
       const parsed = parseRecipePage(finalUrl, html);
-      await upsertRecipe(parsed);
+      const added = args.newOnly ? await createRecipeIfNew(parsed) : true;
+      if (!args.newOnly) await upsertRecipe(parsed);
       await saveManifestEntry(entry.url, {
         lastmod: entry.lastmod,
         scrapedAt: new Date().toISOString(),
         status: "ok",
+        ...redirect(),
       });
+      if (!added) {
+        alreadyPresentCount++;
+        console.log(`SKIP ${parsed.name} (already in the database)`);
+        return;
+      }
       okCount++;
       console.log(`OK   ${parsed.name} (${parsed.proteinType}, ${parsed.calories ?? "?"} kcal)`);
     } catch (err) {
@@ -118,6 +111,7 @@ async function main() {
         scrapedAt: new Date().toISOString(),
         status: "error",
         error: message,
+        ...redirect(),
       });
       console.error(`FAIL ${entry.url}: ${message}`);
     }
@@ -126,6 +120,7 @@ async function main() {
   console.log("\n--- Summary ---");
   console.log(`Sitemap total:     ${allEntries.length}`);
   console.log(`Skipped (cached):  ${skippedUpToDate}`);
+  if (args.newOnly) console.log(`Already present:   ${alreadyPresentCount}`);
   console.log(`Scraped OK:        ${okCount}`);
   console.log(`Errors:            ${errorCount}`);
   if (errors.length > 0) {
