@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "reFresh to Ocado",
+  "version": "1.0.0",
+  "description": "Adds the week's reFresh shopping list to your Ocado basket. It never books a slot or pays.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://refresh.markrwatts.com/*", "https://www.ocado.com/*"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Send the week's list to Ocado", "default_icon": { "48": "icons/48.png", "128": "icons/128.png" } }
+}

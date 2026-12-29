@@ -78,11 +78,17 @@ export default function OcadoOrderList({ items }: { items: OrderItem[] }) {
     );
   }
 
+  // Read by the browser extension in /extension, which fills the Ocado basket.
+  const order = items.flatMap(({ product }) => {
+    const choice = choices.get(product.id)!;
+    return choice.wanted ? [{ sku: product.sku, name: product.name, packs: choice.packs }] : [];
+  });
+
   const toBuy = items.filter((i) => !i.checkFirst);
   const toCheck = items.filter((i) => i.checkFirst);
 
   return (
-    <>
+    <div data-ocado-order={JSON.stringify(order)}>
       {toBuy.length > 0 && (
         <section className="mt-6">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">To buy</h2>
@@ -99,6 +105,6 @@ export default function OcadoOrderList({ items }: { items: OrderItem[] }) {
       <p className="mt-4 text-sm font-medium text-zinc-700" role="status">
         {packs} pack{packs === 1 ? "" : "s"} of {wanted.length} product{wanted.length === 1 ? "" : "s"}
       </p>
-    </>
+    </div>
   );
 }
