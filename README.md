@@ -200,6 +200,7 @@ scripts/
   backfill-household.ts      # one-off: creates a Household and migrates pre-auth global data into it
   db-snapshot.ts / db-restore.ts
   generate-favicon.ts
+extension/                  # Chrome/Safari extension that fills the Ocado basket from /plan/ocado (own README)
 public/
   brand/refresh-icon.png    # icon master — header logo + apple-icon.png source
 storage/                    # gitignored — RECIPE_IMAGES_DIR default (Docker volume in prod)
