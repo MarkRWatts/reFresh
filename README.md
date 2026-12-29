@@ -217,6 +217,7 @@ src/
     api/auth/[...all]/         # mounts Better Auth's own routes (toNextJsHandler)
     suggest/                  # auto-suggest page
     plan/print/                # printable shopping list
+    plan/ocado/                # the week's Ocado products and pack counts
     signin/ onboarding/         # sign-in (email code, passkey, Pocket ID), first-run create/join-household
     invite/[token]/             # public invite landing page (reachable signed out)
     account/                    # passkeys, household name/members/invites, sign out, delete account
