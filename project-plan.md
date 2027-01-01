@@ -138,6 +138,7 @@ Design reference (hiringcafe.com), directly observed:
 - **Done**: `/recipes/[slug]/ocado` picks a product, pack size, amount used and buy rule per ingredient, prefilled from the household's last choice for that ingredient. "Ocado ready" badge and filter (`?ocado=1`, also honoured by `/suggest` and `/pantry`). Substitutes show on the recipe page and scale with servings.
 - **Done**: `/plan/ocado` combines the week's Ocado versions into one list. Amounts are added up per product before rounding to packs, "check at home" items start unticked, and planned recipes with no finished version are named so nothing is silently missing.
 - **Done**: `extension/` is a Chrome and Safari extension that tops the Ocado basket up from that list, then re-reads the basket to report anything that didn't go in. Slot booking and payment stay manual.
+- **Done**: products chosen for a similar ingredient in another recipe ("creme fraiche" and "reduced fat creme fraiche") are offered to accept, and any saved product can be picked from a list. Only an exact ingredient match is filled in automatically (`src/lib/shops/sameFood.ts`).
 - **Next**: faster converting. The extension could fill in a product and its pack size while you browse Ocado.
 
 ## Data model (Prisma sketch)
