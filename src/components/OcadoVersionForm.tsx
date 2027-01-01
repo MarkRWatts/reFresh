@@ -5,13 +5,14 @@ import { useState, useTransition } from "react";
 import type { ShopBuyRule } from "@/generated/prisma/client";
 import { saveOcadoVersion } from "@/lib/shops/actions";
 import {
+  formatPackAmount,
   lineProblem,
   ocadoSearchUrl,
   parseOcadoProductUrl,
   suggestUseQuantity,
   type ShopLineInput,
 } from "@/lib/shops/lines";
-import type { ConvertLine, SavedProduct } from "@/lib/shops/queries";
+import type { ConvertLine, ProductSuggestion, SavedProduct } from "@/lib/shops/queries";
 
 const BUY_RULE_LABELS: Record<ShopBuyRule, string> = {
   ALWAYS: "Buy every time",
@@ -111,6 +112,17 @@ export default function OcadoVersionForm({
     });
   }
 
+  function choose(index: number, { product, useQuantity, isSubstitute }: Omit<ProductSuggestion, "chosenFor">) {
+    update(index, {
+      url: product.url,
+      name: product.name,
+      packQuantity: toText(product.packQuantity),
+      packUnit: product.packUnit,
+      useQuantity: toText(useQuantity),
+      isSubstitute,
+    });
+  }
+
   function changePackUnit(index: number, packUnit: string) {
     const suggested = suggestUseQuantity(lines[index].requirement.amounts, packUnit);
     update(index, { packUnit, ...(suggested != null ? { useQuantity: String(suggested) } : {}) });
@@ -143,7 +155,9 @@ export default function OcadoVersionForm({
         {lines.map((line, i) => {
           const state = states[i];
           const problem = lineProblem(inputs[i]);
-          const hasProduct = parseOcadoProductUrl(state.url) !== null;
+          const sku = parseOcadoProductUrl(state.url)?.sku;
+          const hasProduct = sku !== undefined;
+          const suggestions = line.suggestions.filter((s) => s.product.sku !== sku);
           return (
             <li key={line.ingredientId} className="rounded-2xl border border-zinc-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -196,6 +210,45 @@ export default function OcadoVersionForm({
                       onChange={(e) => changeUrl(i, e.target.value)}
                       className={INPUT}
                     />
+                    {suggestions.length > 0 && (
+                      <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Products you've used before for ${line.name}`}>
+                        {suggestions.map((suggestion) => (
+                          <li key={suggestion.product.sku}>
+                            <button
+                              type="button"
+                              onClick={() => choose(i, suggestion)}
+                              className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-left text-xs text-emerald-800 hover:border-emerald-400"
+                            >
+                              <span className="block font-medium">Use {suggestion.product.name}</span>
+                              <span className="block text-emerald-700">You buy this for {suggestion.chosenFor}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {!hasProduct && products.length > 0 && (
+                      <select
+                        aria-label={`Choose one of your products for ${line.name}`}
+                        value=""
+                        onChange={(e) => {
+                          const product = products.find((p) => p.sku === e.target.value);
+                          if (!product) return;
+                          choose(i, {
+                            product,
+                            useQuantity: suggestUseQuantity(line.requirement.amounts, product.packUnit),
+                            isSubstitute: false,
+                          });
+                        }}
+                        className={`${INPUT} mt-2 bg-white text-zinc-700`}
+                      >
+                        <option value="">Or choose one of your products</option>
+                        {products.map((p) => (
+                          <option key={p.sku} value={p.sku}>
+                            {p.name} ({formatPackAmount(p.packQuantity, p.packUnit)})
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
 
                   {hasProduct && (

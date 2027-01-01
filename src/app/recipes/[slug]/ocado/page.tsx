@@ -34,7 +34,7 @@ export default async function OcadoVersionPage({ params }: { params: Promise<{ s
 
       <h1 className="mt-2 text-2xl font-semibold text-zinc-900">Ocado version of {recipe.name}</h1>
       <p className="mt-1 text-sm text-zinc-500">
-        Choose what you buy for each ingredient. Find it on Ocado, then paste its link here.
+        Choose what you buy for each ingredient. Use a product you already buy, or paste a link from Ocado.
         {recipe.servings != null && ` Amounts are for ${recipe.servings} servings.`}
       </p>
 
